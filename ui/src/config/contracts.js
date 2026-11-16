@@ -11,6 +11,8 @@
  * for the connected network.
  */
 
+import { runtimeEnv, runtimeEnvFirst } from './runtimeEnv.js';
+
 // ---------------------------------------------------------------------------
 // Per-chain contract addresses
 // ---------------------------------------------------------------------------
@@ -25,100 +27,112 @@
  * Or import a deployment JSON produced by `forge script ... --json`.
  */
 const CHAIN_ADDRESSES = {
+  // ── Anvil / local development (31337) ────────────────────────────────────
+  31337: {
+    energyToken:      runtimeEnvFirst(['VITE_ANVIL_ENERGY_TOKEN', 'VITE_ENERGY_TOKEN_ADDRESS']),
+    energyMarket:     runtimeEnvFirst(['VITE_ANVIL_ENERGY_MARKET', 'VITE_ENERGY_MARKET_ADDRESS']),
+    panelNFT:         runtimeEnvFirst(['VITE_ANVIL_PANEL_NFT', 'VITE_PANEL_NFT_ADDRESS']),
+    panelRegistry:    runtimeEnvFirst(['VITE_ANVIL_PANEL_REGISTRY', 'VITE_PANEL_REGISTRY_ADDRESS']),
+    stakingVault:     runtimeEnvFirst(['VITE_ANVIL_STAKING_VAULT', 'VITE_STAKING_VAULT_ADDRESS']),
+    energyOracle:     runtimeEnvFirst(['VITE_ANVIL_ENERGY_ORACLE', 'VITE_ENERGY_ORACLE_ADDRESS']),
+    settlementEngine: runtimeEnvFirst(['VITE_ANVIL_SETTLEMENT_ENGINE', 'VITE_SETTLEMENT_ENGINE_ADDRESS']),
+    governanceDAO:    runtimeEnvFirst(['VITE_ANVIL_GOVERNANCE_DAO', 'VITE_GOVERNANCE_DAO_ADDRESS']),
+  },
+
   // ── Ethereum Mainnet (1) ─────────────────────────────────────────────────
   1: {
-    energyToken:      import.meta.env.VITE_MAINNET_ENERGY_TOKEN      ?? '',
-    energyMarket:     import.meta.env.VITE_MAINNET_ENERGY_MARKET      ?? '',
-    panelNFT:         import.meta.env.VITE_MAINNET_PANEL_NFT          ?? '',
-    panelRegistry:    import.meta.env.VITE_MAINNET_PANEL_REGISTRY     ?? '',
-    stakingVault:     import.meta.env.VITE_MAINNET_STAKING_VAULT      ?? '',
-    energyOracle:     import.meta.env.VITE_MAINNET_ENERGY_ORACLE      ?? '',
-    settlementEngine: import.meta.env.VITE_MAINNET_SETTLEMENT_ENGINE  ?? '',
-    governanceDAO:    import.meta.env.VITE_MAINNET_GOVERNANCE_DAO     ?? '',
+    energyToken:      runtimeEnv('VITE_MAINNET_ENERGY_TOKEN'),
+    energyMarket:     runtimeEnv('VITE_MAINNET_ENERGY_MARKET'),
+    panelNFT:         runtimeEnv('VITE_MAINNET_PANEL_NFT'),
+    panelRegistry:    runtimeEnv('VITE_MAINNET_PANEL_REGISTRY'),
+    stakingVault:     runtimeEnv('VITE_MAINNET_STAKING_VAULT'),
+    energyOracle:     runtimeEnv('VITE_MAINNET_ENERGY_ORACLE'),
+    settlementEngine: runtimeEnv('VITE_MAINNET_SETTLEMENT_ENGINE'),
+    governanceDAO:    runtimeEnv('VITE_MAINNET_GOVERNANCE_DAO'),
   },
 
   // ── Sepolia Testnet (11155111) ────────────────────────────────────────────
   11155111: {
-    energyToken:      import.meta.env.VITE_SEPOLIA_ENERGY_TOKEN      ?? import.meta.env.VITE_ENERGY_TOKEN_ADDRESS      ?? '',
-    energyMarket:     import.meta.env.VITE_SEPOLIA_ENERGY_MARKET     ?? import.meta.env.VITE_ENERGY_MARKET_ADDRESS     ?? '',
-    panelNFT:         import.meta.env.VITE_SEPOLIA_PANEL_NFT         ?? import.meta.env.VITE_PANEL_NFT_ADDRESS         ?? '',
-    panelRegistry:    import.meta.env.VITE_SEPOLIA_PANEL_REGISTRY    ?? import.meta.env.VITE_PANEL_REGISTRY_ADDRESS    ?? '',
-    stakingVault:     import.meta.env.VITE_SEPOLIA_STAKING_VAULT     ?? import.meta.env.VITE_STAKING_VAULT_ADDRESS     ?? '',
-    energyOracle:     import.meta.env.VITE_SEPOLIA_ENERGY_ORACLE     ?? import.meta.env.VITE_ENERGY_ORACLE_ADDRESS     ?? '',
-    settlementEngine: import.meta.env.VITE_SEPOLIA_SETTLEMENT_ENGINE ?? import.meta.env.VITE_SETTLEMENT_ENGINE_ADDRESS ?? '',
-    governanceDAO:    import.meta.env.VITE_SEPOLIA_GOVERNANCE_DAO    ?? import.meta.env.VITE_GOVERNANCE_DAO_ADDRESS    ?? '',
+    energyToken:      runtimeEnvFirst(['VITE_SEPOLIA_ENERGY_TOKEN', 'VITE_ENERGY_TOKEN_ADDRESS']),
+    energyMarket:     runtimeEnvFirst(['VITE_SEPOLIA_ENERGY_MARKET', 'VITE_ENERGY_MARKET_ADDRESS']),
+    panelNFT:         runtimeEnvFirst(['VITE_SEPOLIA_PANEL_NFT', 'VITE_PANEL_NFT_ADDRESS']),
+    panelRegistry:    runtimeEnvFirst(['VITE_SEPOLIA_PANEL_REGISTRY', 'VITE_PANEL_REGISTRY_ADDRESS']),
+    stakingVault:     runtimeEnvFirst(['VITE_SEPOLIA_STAKING_VAULT', 'VITE_STAKING_VAULT_ADDRESS']),
+    energyOracle:     runtimeEnvFirst(['VITE_SEPOLIA_ENERGY_ORACLE', 'VITE_ENERGY_ORACLE_ADDRESS']),
+    settlementEngine: runtimeEnvFirst(['VITE_SEPOLIA_SETTLEMENT_ENGINE', 'VITE_SETTLEMENT_ENGINE_ADDRESS']),
+    governanceDAO:    runtimeEnvFirst(['VITE_SEPOLIA_GOVERNANCE_DAO', 'VITE_GOVERNANCE_DAO_ADDRESS']),
   },
 
   // ── OP Sepolia (11155420) ─────────────────────────────────────────────────
   11155420: {
-    energyToken:      import.meta.env.VITE_OP_SEP_ENERGY_TOKEN      ?? '',
-    energyMarket:     import.meta.env.VITE_OP_SEP_ENERGY_MARKET     ?? '',
-    panelNFT:         import.meta.env.VITE_OP_SEP_PANEL_NFT         ?? '',
-    panelRegistry:    import.meta.env.VITE_OP_SEP_PANEL_REGISTRY    ?? '',
-    stakingVault:     import.meta.env.VITE_OP_SEP_STAKING_VAULT     ?? '',
-    energyOracle:     import.meta.env.VITE_OP_SEP_ENERGY_ORACLE     ?? '',
-    settlementEngine: import.meta.env.VITE_OP_SEP_SETTLEMENT_ENGINE ?? '',
-    governanceDAO:    import.meta.env.VITE_OP_SEP_GOVERNANCE_DAO    ?? '',
+    energyToken:      runtimeEnv('VITE_OP_SEP_ENERGY_TOKEN'),
+    energyMarket:     runtimeEnv('VITE_OP_SEP_ENERGY_MARKET'),
+    panelNFT:         runtimeEnv('VITE_OP_SEP_PANEL_NFT'),
+    panelRegistry:    runtimeEnv('VITE_OP_SEP_PANEL_REGISTRY'),
+    stakingVault:     runtimeEnv('VITE_OP_SEP_STAKING_VAULT'),
+    energyOracle:     runtimeEnv('VITE_OP_SEP_ENERGY_ORACLE'),
+    settlementEngine: runtimeEnv('VITE_OP_SEP_SETTLEMENT_ENGINE'),
+    governanceDAO:    runtimeEnv('VITE_OP_SEP_GOVERNANCE_DAO'),
   },
 
   // ── Optimism Mainnet (10) ─────────────────────────────────────────────────
   10: {
-    energyToken:      import.meta.env.VITE_OP_ENERGY_TOKEN      ?? '',
-    energyMarket:     import.meta.env.VITE_OP_ENERGY_MARKET     ?? '',
-    panelNFT:         import.meta.env.VITE_OP_PANEL_NFT         ?? '',
-    panelRegistry:    import.meta.env.VITE_OP_PANEL_REGISTRY    ?? '',
-    stakingVault:     import.meta.env.VITE_OP_STAKING_VAULT     ?? '',
-    energyOracle:     import.meta.env.VITE_OP_ENERGY_ORACLE     ?? '',
-    settlementEngine: import.meta.env.VITE_OP_SETTLEMENT_ENGINE ?? '',
-    governanceDAO:    import.meta.env.VITE_OP_GOVERNANCE_DAO    ?? '',
+    energyToken:      runtimeEnv('VITE_OP_ENERGY_TOKEN'),
+    energyMarket:     runtimeEnv('VITE_OP_ENERGY_MARKET'),
+    panelNFT:         runtimeEnv('VITE_OP_PANEL_NFT'),
+    panelRegistry:    runtimeEnv('VITE_OP_PANEL_REGISTRY'),
+    stakingVault:     runtimeEnv('VITE_OP_STAKING_VAULT'),
+    energyOracle:     runtimeEnv('VITE_OP_ENERGY_ORACLE'),
+    settlementEngine: runtimeEnv('VITE_OP_SETTLEMENT_ENGINE'),
+    governanceDAO:    runtimeEnv('VITE_OP_GOVERNANCE_DAO'),
   },
 
   // ── Arbitrum One (42161) ──────────────────────────────────────────────────
   42161: {
-    energyToken:      import.meta.env.VITE_ARB_ENERGY_TOKEN      ?? '',
-    energyMarket:     import.meta.env.VITE_ARB_ENERGY_MARKET     ?? '',
-    panelNFT:         import.meta.env.VITE_ARB_PANEL_NFT         ?? '',
-    panelRegistry:    import.meta.env.VITE_ARB_PANEL_REGISTRY    ?? '',
-    stakingVault:     import.meta.env.VITE_ARB_STAKING_VAULT     ?? '',
-    energyOracle:     import.meta.env.VITE_ARB_ENERGY_ORACLE     ?? '',
-    settlementEngine: import.meta.env.VITE_ARB_SETTLEMENT_ENGINE ?? '',
-    governanceDAO:    import.meta.env.VITE_ARB_GOVERNANCE_DAO    ?? '',
+    energyToken:      runtimeEnv('VITE_ARB_ENERGY_TOKEN'),
+    energyMarket:     runtimeEnv('VITE_ARB_ENERGY_MARKET'),
+    panelNFT:         runtimeEnv('VITE_ARB_PANEL_NFT'),
+    panelRegistry:    runtimeEnv('VITE_ARB_PANEL_REGISTRY'),
+    stakingVault:     runtimeEnv('VITE_ARB_STAKING_VAULT'),
+    energyOracle:     runtimeEnv('VITE_ARB_ENERGY_ORACLE'),
+    settlementEngine: runtimeEnv('VITE_ARB_SETTLEMENT_ENGINE'),
+    governanceDAO:    runtimeEnv('VITE_ARB_GOVERNANCE_DAO'),
   },
 
   // ── Arbitrum Sepolia (421614) ─────────────────────────────────────────────
   421614: {
-    energyToken:      import.meta.env.VITE_ARB_SEP_ENERGY_TOKEN      ?? '',
-    energyMarket:     import.meta.env.VITE_ARB_SEP_ENERGY_MARKET     ?? '',
-    panelNFT:         import.meta.env.VITE_ARB_SEP_PANEL_NFT         ?? '',
-    panelRegistry:    import.meta.env.VITE_ARB_SEP_PANEL_REGISTRY    ?? '',
-    stakingVault:     import.meta.env.VITE_ARB_SEP_STAKING_VAULT     ?? '',
-    energyOracle:     import.meta.env.VITE_ARB_SEP_ENERGY_ORACLE     ?? '',
-    settlementEngine: import.meta.env.VITE_ARB_SEP_SETTLEMENT_ENGINE ?? '',
-    governanceDAO:    import.meta.env.VITE_ARB_SEP_GOVERNANCE_DAO    ?? '',
+    energyToken:      runtimeEnv('VITE_ARB_SEP_ENERGY_TOKEN'),
+    energyMarket:     runtimeEnv('VITE_ARB_SEP_ENERGY_MARKET'),
+    panelNFT:         runtimeEnv('VITE_ARB_SEP_PANEL_NFT'),
+    panelRegistry:    runtimeEnv('VITE_ARB_SEP_PANEL_REGISTRY'),
+    stakingVault:     runtimeEnv('VITE_ARB_SEP_STAKING_VAULT'),
+    energyOracle:     runtimeEnv('VITE_ARB_SEP_ENERGY_ORACLE'),
+    settlementEngine: runtimeEnv('VITE_ARB_SEP_SETTLEMENT_ENGINE'),
+    governanceDAO:    runtimeEnv('VITE_ARB_SEP_GOVERNANCE_DAO'),
   },
 
   // ── Polygon (137) ─────────────────────────────────────────────────────────
   137: {
-    energyToken:      import.meta.env.VITE_POL_ENERGY_TOKEN      ?? '',
-    energyMarket:     import.meta.env.VITE_POL_ENERGY_MARKET     ?? '',
-    panelNFT:         import.meta.env.VITE_POL_PANEL_NFT         ?? '',
-    panelRegistry:    import.meta.env.VITE_POL_PANEL_REGISTRY    ?? '',
-    stakingVault:     import.meta.env.VITE_POL_STAKING_VAULT     ?? '',
-    energyOracle:     import.meta.env.VITE_POL_ENERGY_ORACLE     ?? '',
-    settlementEngine: import.meta.env.VITE_POL_SETTLEMENT_ENGINE ?? '',
-    governanceDAO:    import.meta.env.VITE_POL_GOVERNANCE_DAO    ?? '',
+    energyToken:      runtimeEnv('VITE_POL_ENERGY_TOKEN'),
+    energyMarket:     runtimeEnv('VITE_POL_ENERGY_MARKET'),
+    panelNFT:         runtimeEnv('VITE_POL_PANEL_NFT'),
+    panelRegistry:    runtimeEnv('VITE_POL_PANEL_REGISTRY'),
+    stakingVault:     runtimeEnv('VITE_POL_STAKING_VAULT'),
+    energyOracle:     runtimeEnv('VITE_POL_ENERGY_ORACLE'),
+    settlementEngine: runtimeEnv('VITE_POL_SETTLEMENT_ENGINE'),
+    governanceDAO:    runtimeEnv('VITE_POL_GOVERNANCE_DAO'),
   },
 
   // ── Polygon Amoy (80002) ──────────────────────────────────────────────────
   80002: {
-    energyToken:      import.meta.env.VITE_POL_AMOY_ENERGY_TOKEN      ?? '',
-    energyMarket:     import.meta.env.VITE_POL_AMOY_ENERGY_MARKET     ?? '',
-    panelNFT:         import.meta.env.VITE_POL_AMOY_PANEL_NFT         ?? '',
-    panelRegistry:    import.meta.env.VITE_POL_AMOY_PANEL_REGISTRY    ?? '',
-    stakingVault:     import.meta.env.VITE_POL_AMOY_STAKING_VAULT     ?? '',
-    energyOracle:     import.meta.env.VITE_POL_AMOY_ENERGY_ORACLE     ?? '',
-    settlementEngine: import.meta.env.VITE_POL_AMOY_SETTLEMENT_ENGINE ?? '',
-    governanceDAO:    import.meta.env.VITE_POL_AMOY_GOVERNANCE_DAO    ?? '',
+    energyToken:      runtimeEnv('VITE_POL_AMOY_ENERGY_TOKEN'),
+    energyMarket:     runtimeEnv('VITE_POL_AMOY_ENERGY_MARKET'),
+    panelNFT:         runtimeEnv('VITE_POL_AMOY_PANEL_NFT'),
+    panelRegistry:    runtimeEnv('VITE_POL_AMOY_PANEL_REGISTRY'),
+    stakingVault:     runtimeEnv('VITE_POL_AMOY_STAKING_VAULT'),
+    energyOracle:     runtimeEnv('VITE_POL_AMOY_ENERGY_ORACLE'),
+    settlementEngine: runtimeEnv('VITE_POL_AMOY_SETTLEMENT_ENGINE'),
+    governanceDAO:    runtimeEnv('VITE_POL_AMOY_GOVERNANCE_DAO'),
   },
 };
 
@@ -158,14 +172,14 @@ export function hasAddressesForChain(chainId) {
  * Reads from legacy env vars (VITE_ENERGY_TOKEN_ADDRESS, etc.).
  */
 export const contractAddresses = {
-  energyToken:      import.meta.env.VITE_ENERGY_TOKEN_ADDRESS      ?? '',
-  energyMarket:     import.meta.env.VITE_ENERGY_MARKET_ADDRESS     ?? '',
-  panelNFT:         import.meta.env.VITE_PANEL_NFT_ADDRESS         ?? '',
-  panelRegistry:    import.meta.env.VITE_PANEL_REGISTRY_ADDRESS    ?? '',
-  stakingVault:     import.meta.env.VITE_STAKING_VAULT_ADDRESS     ?? '',
-  energyOracle:     import.meta.env.VITE_ENERGY_ORACLE_ADDRESS     ?? '',
-  settlementEngine: import.meta.env.VITE_SETTLEMENT_ENGINE_ADDRESS ?? '',
-  governanceDAO:    import.meta.env.VITE_GOVERNANCE_DAO_ADDRESS    ?? '',
+  energyToken:      runtimeEnv('VITE_ENERGY_TOKEN_ADDRESS'),
+  energyMarket:     runtimeEnv('VITE_ENERGY_MARKET_ADDRESS'),
+  panelNFT:         runtimeEnv('VITE_PANEL_NFT_ADDRESS'),
+  panelRegistry:    runtimeEnv('VITE_PANEL_REGISTRY_ADDRESS'),
+  stakingVault:     runtimeEnv('VITE_STAKING_VAULT_ADDRESS'),
+  energyOracle:     runtimeEnv('VITE_ENERGY_ORACLE_ADDRESS'),
+  settlementEngine: runtimeEnv('VITE_SETTLEMENT_ENGINE_ADDRESS'),
+  governanceDAO:    runtimeEnv('VITE_GOVERNANCE_DAO_ADDRESS'),
 };
 
 export function hasAnyAddress() {

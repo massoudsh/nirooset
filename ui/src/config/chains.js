@@ -10,6 +10,18 @@
  */
 
 export const SUPPORTED_CHAINS = {
+  // ── Anvil / local development ────────────────────────────────────────────
+  31337: {
+    chainId: 31337,
+    name: 'Anvil Local',
+    shortName: 'anvil',
+    testnet: true,
+    nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
+    rpcUrls: ['http://127.0.0.1:8545'],
+    blockExplorerUrls: [],
+    faucets: [],
+  },
+
   // ── Ethereum Mainnet ────────────────────────────────────────────────────
   1: {
     chainId: 1,
