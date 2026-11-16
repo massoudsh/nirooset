@@ -153,6 +153,22 @@ export PRIVATE_KEY=0x...
 
 متن آماده برای اطلاع‌رسانی: *«تست‌نت نیروست روی Sepolia فعال است. کیف پول خود را به Sepolia (۱۱۱۵۵۱۱۱) تغییر دهید، از [sepoliafaucet.com](https://sepoliafaucet.com/) ETH تستی بگیرید، سپس اپلیکیشن را باز کنید. در صورت نیاز آدرس قراردادها را در تنظیمات وارد کنید.»*
 
+### اجرا با Docker (یک دستور برای همهٔ سرویس‌ها)
+
+کل استک (زنجیرهٔ محلی Anvil، استقرار قراردادها، رابط کاربری و SDK) با Docker اجرا می‌شود و نیازی به نصب Foundry یا Node روی سیستم نیست:
+
+```bash
+docker compose up -d --build     # زنجیره + استقرار قراردادها + رابط کاربری
+# رابط کاربری: http://localhost:3000
+```
+
+- استقرار قراردادها یک‌بار به‌صورت خودکار انجام می‌شود و آدرس‌ها به رابط کاربری تزریق می‌شوند.
+- برای توسعهٔ رابط کاربری با hot reload: `UI_TARGET=dev docker compose up -d --build ui`
+- برای تست و بیلد SDK: `docker compose --profile tools run --rm sdk`
+- برای تست قراردادها: `docker compose --profile tools run --rm contracts test -vv`
+
+راهنمای کامل (سرویس‌ها، متغیرها، اتصال کیف پول، استقرار روی تست‌نت و رفع اشکال): **[docs/DOCKER.md](docs/DOCKER.md)**
+
 ### استقرار محلی
 
 برای جریان کامل کار، **[docs/GETTING_STARTED.md](docs/GETTING_STARTED.md)** را ببینید. نسخهٔ سریع:
