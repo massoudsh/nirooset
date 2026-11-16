@@ -22,6 +22,7 @@ import {
   ContractRunner,
   ContractTransactionResponse,
   ethers,
+  type Eip1193Provider,
 } from 'ethers';
 
 // ---------------------------------------------------------------------------
@@ -741,7 +742,7 @@ export async function createSDKFromBrowser(
   ethereum: unknown,
   addresses: NiroosetAddresses,
 ): Promise<NiroosetSDK> {
-  const provider = new ethers.BrowserProvider(ethereum as Parameters<typeof ethers.BrowserProvider>[0]);
+  const provider = new ethers.BrowserProvider(ethereum as Eip1193Provider);
   const signer   = await provider.getSigner();
   return new NiroosetSDK(signer, addresses);
 }
