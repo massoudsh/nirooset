@@ -1,0 +1,116 @@
+# نیروست Protocol — full local stack
+#
+#   docker compose up -d --build        # chain + deployed contracts + UI
+#   docker compose --profile tools run --rm sdk   # SDK tests + build
+#   docker compose --profile tools run --rm contracts forge test -vv
+#
+# See docs/DOCKER.md for the full recipe.
+
+name: nirooset
+
+services:
+  # ---------------------------------------------------------------------------
+  # Local EVM chain. The chain lives in memory: `docker compose down` resets it.
+  # ---------------------------------------------------------------------------
+  anvil:
+    image: ghcr.io/foundry-rs/foundry:${FOUNDRY_VERSION:-stable}
+    entrypoint: ["anvil"]
+    command:
+      - "--host"
+      - "0.0.0.0"
+      - "--port"
+      - "8545"
+      - "--chain-id"
+      - "${CHAIN_ID:-31337}"
+    ports:
+      - "${ANVIL_PORT:-8545}:8545"
+    healthcheck:
+      test: ["CMD-SHELL", "cast block-number --rpc-url http://127.0.0.1:8545 >/dev/null 2>&1"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+      start_period: 5s
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # One-shot: compiles (already done in the image build), deploys the full
+  # contract suite, and writes /deployments/ui.env for the UI container.
+  # Re-running is safe: an existing live deployment is reused.
+  # ---------------------------------------------------------------------------
+  deploy:
+    build:
+      context: .
+      dockerfile: Dockerfile.contracts
+      target: runtime
+    entrypoint: ["/usr/local/bin/deploy-local.sh"]
+    environment:
+      # Point RPC_URL at a public RPC to deploy to a testnet instead of Anvil.
+      RPC_URL: ${RPC_URL:-http://anvil:8545}
+      OUTPUT_DIR: /deployments
+      DEPLOY_TIMEOUT: "180"
+      # Anvil account #0 (public test key). Override only for local chains.
+      PRIVATE_KEY: ${PRIVATE_KEY:-0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80}
+      FORCE_DEPLOY: ${FORCE_DEPLOY:-0}
+    volumes:
+      - deployments:/deployments
+    depends_on:
+      anvil:
+        condition: service_healthy
+    restart: "no"
+
+  # ---------------------------------------------------------------------------
+  # UI on http://localhost:3000
+  #
+  #   UI_TARGET=prod (default) -> static build served by nginx
+  #   UI_TARGET=dev            -> vite dev server with hot reload on the same URL
+  # ---------------------------------------------------------------------------
+  ui:
+    build:
+      context: ./ui
+      target: ${UI_TARGET:-prod}
+    ports:
+      - "${UI_PORT:-3000}:80"
+    environment:
+      # Optional overrides; by default the deploy job's manifest is used.
+      VITE_ENERGY_TOKEN_ADDRESS: ${VITE_ENERGY_TOKEN_ADDRESS:-}
+      VITE_ENERGY_MARKET_ADDRESS: ${VITE_ENERGY_MARKET_ADDRESS:-}
+      VITE_PANEL_NFT_ADDRESS: ${VITE_PANEL_NFT_ADDRESS:-}
+      VITE_PANEL_REGISTRY_ADDRESS: ${VITE_PANEL_REGISTRY_ADDRESS:-}
+      VITE_STAKING_VAULT_ADDRESS: ${VITE_STAKING_VAULT_ADDRESS:-}
+      VITE_ENERGY_ORACLE_ADDRESS: ${VITE_ENERGY_ORACLE_ADDRESS:-}
+      VITE_SETTLEMENT_ENGINE_ADDRESS: ${VITE_SETTLEMENT_ENGINE_ADDRESS:-}
+      VITE_GOVERNANCE_DAO_ADDRESS: ${VITE_GOVERNANCE_DAO_ADDRESS:-}
+    volumes:
+      - deployments:/deployments:ro
+      # Hot reload: only mounted in the dev target.
+      - ./ui/src:/app/src:ro
+      - ./ui/index.html:/app/index.html:ro
+      - ./ui/tailwind.config.js:/app/tailwind.config.js:ro
+      - ./ui/postcss.config.js:/app/postcss.config.js:ro
+    depends_on:
+      deploy:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # Tooling (not started by a plain `up`).
+  # ---------------------------------------------------------------------------
+  sdk:
+    profiles: ["tools"]
+    build:
+      context: ./sdk
+    volumes:
+      - ./sdk/dist:/app/dist
+    command: ["sh", "-c", "npm test && npm run build"]
+
+  contracts:
+    profiles: ["tools"]
+    build:
+      context: .
+      dockerfile: Dockerfile.contracts
+      target: runtime
+    entrypoint: ["forge"]
+    command: ["test", "-vv"]
+
+volumes:
+  deployments:

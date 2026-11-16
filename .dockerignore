@@ -1,0 +1,20 @@
+# Build context for the contracts image (repo root).
+# Keep the context small and exclude anything that must not leak into the image.
+
+.git
+.noqte
+uploads
+docs
+ui
+sdk
+lib
+out
+cache
+broadcast
+node_modules
+.env
+.env.*
+*.log
+Dockerfile*
+docker-compose.yml
+compose.yaml

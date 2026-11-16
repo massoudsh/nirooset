@@ -1,0 +1,69 @@
+# نیروست Protocol — Solidity contracts (Foundry)
+#
+# Stages:
+#   forge-std -> fetches the pinned forge-std revision (not committed: submodule)
+#   build     -> compiles the contracts and runs the full test suite
+#   runtime   -> forge/cast/anvil with compiled artifacts; runs the one-shot
+#                local deployment, or any forge/cast command
+#
+# Foundry images are published as ghcr.io/foundry-rs/foundry (tags: stable,
+# nightly, latest, vX.Y.Z).
+
+ARG FOUNDRY_VERSION=stable
+
+# forge-std is a git submodule (lib/forge-std) and is not part of the build
+# context. Fetching it in a dedicated stage keeps the Foundry image free of
+# assumptions about git/curl being installed.
+FROM alpine:3.20 AS forge-std
+
+ARG FORGE_STD_REV=1801b0541f4fda118a10798fd3486bb7051c5dd6
+
+RUN apk add --no-cache git \
+ && git clone --quiet https://github.com/foundry-rs/forge-std /forge-std \
+ && git -C /forge-std checkout --quiet "${FORGE_STD_REV}" \
+ && test -f /forge-std/src/Test.sol
+
+FROM ghcr.io/foundry-rs/foundry:${FOUNDRY_VERSION} AS build
+
+USER root
+ENV HOME=/root
+
+WORKDIR /app
+
+COPY foundry.toml ./
+COPY src ./src
+COPY test ./test
+COPY script ./script
+COPY --from=forge-std /forge-std ./lib/forge-std
+
+# A broken contract set must never produce a shippable image.
+RUN forge build && forge test -vv
+
+# Snapshot the home directory (includes the downloaded solc under ~/.svm) so the
+# runtime image does not have to fetch a compiler again.
+RUN mkdir -p /export-home && cp -a "${HOME}/." /export-home/
+
+FROM ghcr.io/foundry-rs/foundry:${FOUNDRY_VERSION} AS runtime
+
+USER root
+ENV HOME=/root
+
+WORKDIR /app
+
+COPY --from=build /export-home /root
+
+COPY --from=build /app/foundry.toml ./
+COPY --from=build /app/src ./src
+COPY --from=build /app/test ./test
+COPY --from=build /app/script ./script
+COPY --from=build /app/lib ./lib
+COPY --from=build /app/out ./out
+COPY --from=build /app/cache ./cache
+
+COPY docker/deploy-local.sh /usr/local/bin/deploy-local.sh
+RUN chmod +x /usr/local/bin/deploy-local.sh
+
+# Default: run the test suite. The compose "deploy" service overrides the
+# entrypoint with /usr/local/bin/deploy-local.sh.
+ENTRYPOINT ["forge"]
+CMD ["test"]
