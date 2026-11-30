@@ -6,7 +6,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test src/config/products.test.js && node test-storefront.mjs",
+    "test": "node --test src/config/products.test.js src/config/navigation.test.js src/lib/marketDepth.test.js src/lib/certificates.test.js src/lib/flexibility.test.js src/lib/settlementReport.test.js && node test-storefront.mjs",
     "test:e2e": "playwright test"
   },
   "dependencies": {
