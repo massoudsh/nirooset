@@ -17,10 +17,10 @@ dist/
 __pycache__/
 *.pyc
 
-# Foundry
-cache/
-lib/
-broadcast/
+# Foundry (root-anchored so ui/src/lib stays tracked)
+/cache/
+/lib/
+/broadcast/
 !broadcast/.gitkeep
 
 # IDE
