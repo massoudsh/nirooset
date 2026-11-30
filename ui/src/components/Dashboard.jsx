@@ -1,5 +1,9 @@
 import Overview from './views/Overview'
 import EnergyMarket from './views/EnergyMarket'
+import TradingTerminal from './views/TradingTerminal'
+import MarketIntelligence from './views/MarketIntelligence'
+import Certificates from './views/Certificates'
+import Flexibility from './views/Flexibility'
 import PanelRegistry from './views/PanelRegistry'
 import Utilities from './views/Utilities'
 import EnergyWallet from './views/EnergyWallet'
@@ -16,6 +20,14 @@ export default function Dashboard({ activeView, setActiveView }) {
         return <Overview setActiveView={setActiveView} />
       case 'market':
         return <EnergyMarket />
+      case 'terminal':
+        return <TradingTerminal />
+      case 'intelligence':
+        return <MarketIntelligence setActiveView={setActiveView} />
+      case 'certificates':
+        return <Certificates />
+      case 'flexibility':
+        return <Flexibility />
       case 'panels':
         return <PanelRegistry setActiveView={setActiveView} />
       case 'utilities':

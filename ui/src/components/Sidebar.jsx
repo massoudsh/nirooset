@@ -1,20 +1,28 @@
-import { 
-  LayoutDashboard, 
-  TrendingUp, 
-  Sun, 
+import {
+  LayoutDashboard,
+  TrendingUp,
+  Sun,
   BatteryCharging,
-  Wallet, 
-  Gauge, 
-  Lock, 
+  Wallet,
+  Gauge,
+  Lock,
   FileText,
   Activity,
-  Settings
+  Settings,
+  BarChart2,
+  Sparkles,
+  Leaf,
+  PlugZap
 } from 'lucide-react'
 
 const menuItems = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { id: 'terminal', label: 'Trading Terminal', icon: BarChart2 },
   { id: 'market', label: 'Energy Market', icon: TrendingUp },
+  { id: 'intelligence', label: 'Market Intelligence', icon: Sparkles },
   { id: 'panels', label: 'Panel Registry', icon: Sun },
+  { id: 'certificates', label: 'Renewable Certificates', icon: Leaf },
+  { id: 'flexibility', label: 'Flexibility & Storage', icon: PlugZap },
   { id: 'utilities', label: 'فروشگاه تجهیزات انرژی', icon: BatteryCharging },
   { id: 'wallet', label: 'Energy Wallet', icon: Wallet },
   { id: 'settlement', label: 'Settlement', icon: Gauge },
