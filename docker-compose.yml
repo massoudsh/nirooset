@@ -13,7 +13,7 @@ services:
   # Local EVM chain. The chain lives in memory: `docker compose down` resets it.
   # ---------------------------------------------------------------------------
   anvil:
-    image: ghcr.io/foundry-rs/foundry:${FOUNDRY_VERSION:-stable}
+    image: ${FOUNDRY_IMAGE:-ghcr.io/foundry-rs/foundry}:${FOUNDRY_VERSION:-stable}
     entrypoint: ["anvil"]
     command:
       - "--host"
@@ -42,6 +42,9 @@ services:
       context: .
       dockerfile: Dockerfile.contracts
       target: runtime
+      args:
+        FOUNDRY_IMAGE: ${FOUNDRY_IMAGE:-ghcr.io/foundry-rs/foundry}
+        FOUNDRY_VERSION: ${FOUNDRY_VERSION:-stable}
     entrypoint: ["/usr/local/bin/deploy-local.sh"]
     environment:
       # Point RPC_URL at a public RPC to deploy to a testnet instead of Anvil.
@@ -109,6 +112,9 @@ services:
       context: .
       dockerfile: Dockerfile.contracts
       target: runtime
+      args:
+        FOUNDRY_IMAGE: ${FOUNDRY_IMAGE:-ghcr.io/foundry-rs/foundry}
+        FOUNDRY_VERSION: ${FOUNDRY_VERSION:-stable}
     entrypoint: ["forge"]
     command: ["test", "-vv"]
 

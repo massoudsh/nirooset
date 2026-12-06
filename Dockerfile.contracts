@@ -8,7 +8,11 @@
 #
 # Foundry images are published as ghcr.io/foundry-rs/foundry (tags: stable,
 # nightly, latest, vX.Y.Z).
+#
+# FOUNDRY_IMAGE lets you pull the same image through a registry mirror when
+# ghcr.io or its blob CDN is unreachable (e.g. docker.m.daocloud.io/ghcr.io/...).
 
+ARG FOUNDRY_IMAGE=ghcr.io/foundry-rs/foundry
 ARG FOUNDRY_VERSION=stable
 
 # forge-std is a git submodule (lib/forge-std) and is not part of the build
@@ -23,7 +27,7 @@ RUN apk add --no-cache git \
  && git -C /forge-std checkout --quiet "${FORGE_STD_REV}" \
  && test -f /forge-std/src/Test.sol
 
-FROM ghcr.io/foundry-rs/foundry:${FOUNDRY_VERSION} AS build
+FROM ${FOUNDRY_IMAGE}:${FOUNDRY_VERSION} AS build
 
 USER root
 ENV HOME=/root
@@ -43,7 +47,7 @@ RUN forge build && forge test -vv
 # runtime image does not have to fetch a compiler again.
 RUN mkdir -p /export-home && cp -a "${HOME}/." /export-home/
 
-FROM ghcr.io/foundry-rs/foundry:${FOUNDRY_VERSION} AS runtime
+FROM ${FOUNDRY_IMAGE}:${FOUNDRY_VERSION} AS runtime
 
 USER root
 ENV HOME=/root

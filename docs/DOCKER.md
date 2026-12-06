@@ -17,7 +17,7 @@ That is the whole recipe. Nothing has to be installed on the host except Docker
 
 | Service | Image / build | Purpose | URL / port |
 |---|---|---|---|
-| `anvil` | `ghcr.io/foundry-rs/foundry` | Local EVM chain (chain id `31337`) | `http://localhost:8545` |
+| `anvil` | `${FOUNDRY_IMAGE:-ghcr.io/foundry-rs/foundry}` | Local EVM chain (chain id `31337`) | `http://localhost:8545` |
 | `deploy` | `Dockerfile.contracts` (runtime target) | One-shot: deploys all 8 contracts and writes the address manifest | – |
 | `ui` | `ui/Dockerfile` (prod or dev target) | React dashboard | `http://localhost:3000` |
 | `sdk` | `sdk/Dockerfile` | Profile `tools`: tests + builds `sdk/dist` | – |
@@ -156,7 +156,8 @@ Everything is optional; the defaults give a working local stack.
 | `PRIVATE_KEY` | Anvil account #0 | deploy | Deployer key |
 | `RPC_URL` | `http://anvil:8545` | deploy | Chain to deploy to |
 | `DEPLOY_TIMEOUT` | `120` | deploy | Seconds to wait for the RPC |
-| `FOUNDRY_VERSION` | `stable` | anvil | Foundry image tag |
+| `FOUNDRY_VERSION` | `stable` | anvil, contracts | Foundry image tag |
+| `FOUNDRY_IMAGE` | `ghcr.io/foundry-rs/foundry` | anvil, contracts | Foundry image registry — point it at a mirror when ghcr.io is blocked |
 | `VITE_*_ADDRESS` | – | ui | Explicit contract address override |
 
 Put overrides in a `.env` file next to `docker-compose.yml` (git-ignored) or pass
@@ -205,3 +206,55 @@ inject code.
 | Deploy fails with `insufficient funds` | Non-local RPC used without a funded key; fund the deployer |
 | Contracts look stale after a restart | Chain state is in memory; `docker compose down` then `up -d` gives a fresh chain |
 | Slow first build | The Foundry image and solc download once, then stay in the Docker cache |
+| `pkg-containers.githubusercontent.com ... EOF` while pulling | Docker cannot download the Foundry image layers. Retry first — completed layers are kept. If it persists, put the network behind a proxy/VPN, or pull through a mirror (see below) |
+
+## Pulling the Foundry image through a mirror
+
+`docker compose up --build` pulls `ghcr.io/foundry-rs/foundry`, whose layer
+downloads come from GitHub's `pkg-containers.githubusercontent.com` CDN. That
+host is unreliable on some networks (Iranian ISPs, restrictive corporate
+proxies, flaky VPNs): the pull runs for tens of minutes and then dies with
+`EOF` or `unexpected EOF`.
+
+Point the image at a mirror instead of editing files:
+
+```bash
+# any registry path that serves the same image works
+export FOUNDRY_IMAGE=docker.m.daocloud.io/ghcr.io/foundry-rs/foundry
+docker compose up -d --build
+```
+
+Put `FOUNDRY_IMAGE=...` in `.env` next to `docker-compose.yml` to make it
+permanent. Both the `anvil` service and the contracts build stages honour it.
+
+Confirm the image pulls on its own before starting a long build — that
+separates a registry problem from a project problem:
+
+```bash
+docker pull "${FOUNDRY_IMAGE:-ghcr.io/foundry-rs/foundry}:${FOUNDRY_VERSION:-stable}"
+```
+
+If a mirror lags behind `stable`, pin a concrete release instead:
+`FOUNDRY_VERSION=v1.0.0`.
+
+### Fallback: Foundry on the host, UI in Docker
+
+If no mirror works, keep only the UI containerised. The browser talks to the
+chain through the wallet, so the UI container never needs to reach it:
+
+```bash
+# on the host, with Foundry installed
+anvil &
+forge script script/Deploy.s.sol --rpc-url http://127.0.0.1:8545 --broadcast
+
+# UI only — --no-deps skips the compose anvil and deploy services
+VITE_ENERGY_TOKEN_ADDRESS=0x... \
+VITE_ENERGY_MARKET_ADDRESS=0x... \
+VITE_PANEL_NFT_ADDRESS=0x... \
+VITE_PANEL_REGISTRY_ADDRESS=0x... \
+VITE_STAKING_VAULT_ADDRESS=0x... \
+VITE_ENERGY_ORACLE_ADDRESS=0x... \
+VITE_SETTLEMENT_ENGINE_ADDRESS=0x... \
+VITE_GOVERNANCE_DAO_ADDRESS=0x... \
+docker compose up -d --no-deps --build ui
+```
