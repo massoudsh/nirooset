@@ -11,6 +11,18 @@ open http://localhost:3000
 That is the whole recipe. Nothing has to be installed on the host except Docker
 (Engine 24+ or Docker Desktop) with Compose v2.
 
+> **If the Foundry image will not download** (`Pulling` for a long time, then
+> `EOF` / `unexpected EOF`), that is the registry, not the project. Two ways out:
+> set `FOUNDRY_IMAGE` to a mirror in `.env` (see
+> [Pulling the Foundry image through a mirror](#pulling-the-foundry-image-through-a-mirror)),
+> or run the UI on its own — it works in demo mode with no chain at all:
+>
+> ```bash
+> docker compose up -d --no-deps --build ui    # http://localhost:3000
+> ```
+>
+> The second path only needs Docker Hub images (`node`, `nginx`).
+
 ---
 
 ## Services
@@ -219,13 +231,28 @@ proxies, flaky VPNs): the pull runs for tens of minutes and then dies with
 Point the image at a mirror instead of editing files:
 
 ```bash
-# any registry path that serves the same image works
-export FOUNDRY_IMAGE=docker.m.daocloud.io/ghcr.io/foundry-rs/foundry
-docker compose up -d --build
+cp .env.example .env          # then set FOUNDRY_IMAGE in .env
 ```
 
-Put `FOUNDRY_IMAGE=...` in `.env` next to `docker-compose.yml` to make it
-permanent. Both the `anvil` service and the contracts build stages honour it.
+Or for a single run:
+
+```bash
+FOUNDRY_IMAGE=docker.m.daocloud.io/ghcr.io/foundry-rs/foundry \
+  docker compose up -d --build
+```
+
+The DaoCloud mirror was verified to serve the manifest for this image
+(`GET /v2/ghcr.io/foundry-rs/foundry/manifests/stable` → `200`). Other known
+prefixes, in case that one is blocked or rate-limited:
+
+- `docker.m.daocloud.io/ghcr.io/foundry-rs/foundry`
+- `ghcr.nju.edu.cn/foundry-rs/foundry` (was returning 502 at the time of writing)
+
+Both the `anvil` service and the contracts build stages honour `FOUNDRY_IMAGE`.
+
+**A mirror is a third party.** It serves the bytes your build depends on, so
+prefer one you trust or a proxy you run yourself. To reduce that exposure, pin
+an exact release instead of a moving tag: `FOUNDRY_VERSION=v1.0.0`.
 
 Confirm the image pulls on its own before starting a long build — that
 separates a registry problem from a project problem:
