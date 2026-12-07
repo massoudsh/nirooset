@@ -237,7 +237,7 @@ contract EnergyOracleConsensusTest is Test {
         oracle.registerOracle(alice);
         oracle.setRequiredConsensus(2);
 
-        address conf = address(0xC0NF);
+        address conf = address(0xC0FFEE);
         oracle.setConfirmer(conf);
 
         // Only owner reported — not auto-confirmed, confirmer hasn't confirmed

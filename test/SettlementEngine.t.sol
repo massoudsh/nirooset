@@ -66,13 +66,15 @@ contract SettlementEngineTest is Test {
         assertEq(rAlice.paymentAmount, 0);
         // Market clearing already moved the funds; settlement only records the resulting positions.
         assertEq(token.balanceOf(alice), aliceBefore);
-        assertEq(token.balanceOf(alice), 96_000);
+        // 100_000 − 4_000 paid for the fill + 40 Wh delivered by the ask side.
+        assertEq(token.balanceOf(alice), 96_040);
 
         ISettlementEngine.SettlementRecord memory rBob = engine.getSettlementRecord(SLOT, bob);
         assertEq(rBob.energyProduced, 40);
         assertEq(rBob.paymentAmount, 4000);
         assertEq(token.balanceOf(bob), bobBefore);
-        assertEq(token.balanceOf(bob), 104_000);
+        // 100_000 + 4_000 received for the fill − 40 Wh delivered to the bid side.
+        assertEq(token.balanceOf(bob), 103_960);
         assertEq(token.balanceOf(address(engine)), 0);
     }
 

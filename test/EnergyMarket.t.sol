@@ -101,6 +101,8 @@ contract EnergyMarketTest is Test {
         market.placeBid(SLOT, 100, 50);
         vm.prank(bob);
         market.placeAsk(SLOT, 90, 40);
+        // An auction can only be cleared once its window has closed.
+        vm.warp(block.timestamp + DURATION);
         uint256 clearing = market.clearAuction(SLOT);
         assertEq(clearing, 100);
         assertTrue(market.getAuction(SLOT).isCleared);
@@ -117,9 +119,12 @@ contract EnergyMarketTest is Test {
 
     function test_placeBid_RevertsAfterClear() public {
         market.startAuction(SLOT, DURATION);
+        vm.warp(block.timestamp + DURATION);
         market.clearAuction(SLOT);
         vm.prank(alice);
-        vm.expectRevert(EnergyMarket.AuctionAlreadyCleared.selector);
+        // Clearing requires a closed window, so the closed-window guard
+        // (AuctionNotOpen) fires before the cleared-order guard.
+        vm.expectRevert(EnergyMarket.AuctionNotOpen.selector);
         market.placeBid(SLOT, 100, 50);
     }
 

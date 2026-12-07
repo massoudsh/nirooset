@@ -34,8 +34,10 @@ contract PanelRegistryNFTTest is Test {
         // Grant admin the registrar role
         registry.setRegistrar(admin, true);
 
-        // Mint token 1 to alice
-        nft.mint(alice, TOKEN_ID, CAPACITY_W);
+        // Mint token 1 to alice (admin is the test contract)
+        nft.setMinter(admin, true);
+        uint256 mintedId = nft.mint(alice, "ipfs://panel/1", CAPACITY_W);
+        assertEq(mintedId, TOKEN_ID);
     }
 
     // -------------------------------------------------------------------------

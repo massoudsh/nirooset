@@ -19,13 +19,20 @@ contract EnergyOracleTest is Test {
 
     function test_reportProduction_Success() public {
         oracle.reportProduction(1, slot0, 100);
-        oracle.reportProduction(1, slot0, 50);
-        assertEq(oracle.getTotalProductionInSlot(slot0), 150);
+        assertEq(oracle.getTotalProductionInSlot(slot0), 100);
         IEnergyOracle.ProductionReport memory r = oracle.getProductionReport(1, slot0);
         assertEq(r.panelId, 1);
-        assertEq(r.energyWh, 50);
+        assertEq(r.energyWh, 100);
         assertEq(r.reporter, owner);
         assertTrue(r.verified);
+    }
+
+    function test_reportProduction_RevertsOnDuplicateFromSameOracle() public {
+        oracle.reportProduction(1, slot0, 100);
+        // One report per (oracle, panel, slot) prevents duplicate writes.
+        vm.expectRevert(EnergyOracle.AlreadyReported.selector);
+        oracle.reportProduction(1, slot0, 50);
+        assertEq(oracle.getTotalProductionInSlot(slot0), 100);
     }
 
     function test_finalizeTimeSlot_Success() public {
@@ -66,7 +73,13 @@ contract EnergyOracleTest is Test {
 
     function test_finalizeTimeSlot_RevertsWhenConfirmerSetButNotConfirmed() public {
         oracle.setConfirmer(makeAddr("confirmer"));
+        // Consensus of 2 keeps the single report from auto-confirming the slot,
+        // so the confirmer gate is what finalize actually hits. A second oracle
+        // must exist before consensus can be raised.
+        oracle.registerOracle(makeAddr("secondOracle"));
+        oracle.setRequiredConsensus(2);
         oracle.reportProduction(1, slot0, 200);
+        assertFalse(oracle.isTimeSlotConfirmed(slot0));
         vm.expectRevert(EnergyOracle.SlotNotConfirmed.selector);
         oracle.finalizeTimeSlot(slot0);
     }
