@@ -11,17 +11,18 @@ open http://localhost:3000
 That is the whole recipe. Nothing has to be installed on the host except Docker
 (Engine 24+ or Docker Desktop) with Compose v2.
 
-> **If the Foundry image will not download** (`Pulling` for a long time, then
-> `EOF` / `unexpected EOF`), that is the registry, not the project. Two ways out:
-> set `FOUNDRY_IMAGE` to a mirror in `.env` (see
-> [Pulling the Foundry image through a mirror](#pulling-the-foundry-image-through-a-mirror)),
-> or run the UI on its own — it works in demo mode with no chain at all:
+> **No ghcr.io image is needed.** Foundry is installed from its GitHub release
+> tarball during the build, because the container image streams its layers from
+> GitHub's container CDN, which fails with `EOF` / `unexpected EOF` on some
+> networks even when GitHub itself works. If a base image will not pull, point
+> `ALPINE_IMAGE` / `NODE_IMAGE` / `NGINX_IMAGE` at a mirror (see
+> [Base images and mirrors](#base-images-and-mirrors)).
+>
+> To skip the chain entirely and just use the app in demo mode:
 >
 > ```bash
 > docker compose up -d --no-deps --build ui    # http://localhost:3000
 > ```
->
-> The second path only needs Docker Hub images (`node`, `nginx`).
 
 ---
 
@@ -29,7 +30,7 @@ That is the whole recipe. Nothing has to be installed on the host except Docker
 
 | Service | Image / build | Purpose | URL / port |
 |---|---|---|---|
-| `anvil` | `${FOUNDRY_IMAGE:-ghcr.io/foundry-rs/foundry}` | Local EVM chain (chain id `31337`) | `http://localhost:8545` |
+| `anvil` | `Dockerfile.contracts` (`foundry` target) | Local EVM chain (chain id `31337`) | `http://localhost:8545` |
 | `deploy` | `Dockerfile.contracts` (runtime target) | One-shot: deploys all 8 contracts and writes the address manifest | – |
 | `ui` | `ui/Dockerfile` (prod or dev target) | React dashboard | `http://localhost:3000` |
 | `sdk` | `sdk/Dockerfile` | Profile `tools`: tests + builds `sdk/dist` | – |
@@ -168,8 +169,10 @@ Everything is optional; the defaults give a working local stack.
 | `PRIVATE_KEY` | Anvil account #0 | deploy | Deployer key |
 | `RPC_URL` | `http://anvil:8545` | deploy | Chain to deploy to |
 | `DEPLOY_TIMEOUT` | `120` | deploy | Seconds to wait for the RPC |
-| `FOUNDRY_VERSION` | `stable` | anvil, contracts | Foundry image tag |
-| `FOUNDRY_IMAGE` | `ghcr.io/foundry-rs/foundry` | anvil, contracts | Foundry image registry — point it at a mirror when ghcr.io is blocked |
+| `FOUNDRY_RELEASE` | `stable` | anvil, contracts | Foundry release tag from GitHub (`stable`, `nightly`, `v1.5.1`) |
+| `ALPINE_IMAGE` | `alpine:3.20` | anvil, contracts | Base image for the chain and contracts builds |
+| `NODE_IMAGE` | `node:20-alpine` | ui, sdk | Node base image |
+| `NGINX_IMAGE` | `nginx:1.27-alpine` | ui | nginx base image |
 | `VITE_*_ADDRESS` | – | ui | Explicit contract address override |
 
 Put overrides in a `.env` file next to `docker-compose.yml` (git-ignored) or pass
@@ -179,11 +182,12 @@ them on the command line.
 
 ## How the images are built
 
-- **`Dockerfile.contracts`** — fetches the `forge-std` revision pinned in
-  `foundry.lock` (the submodule is not committed), compiles, and runs
-  `forge test` as part of the image build, so a broken contract set cannot ship.
-  The runtime stage keeps `out/`, `lib/` and the solc cache, so `forge`/`cast`
-  commands need no network access.
+- **`Dockerfile.contracts`** — installs Foundry from its GitHub release tarball
+  into Alpine, fetches the `forge-std` revision pinned in `foundry.lock` (the
+  submodule is not committed), then compiles and runs `forge test` as part of the
+  image build, so a broken contract set cannot ship. The `foundry` stage is also
+  what the `anvil` service builds from. The runtime stage keeps `out/`, `lib/`
+  and the solc cache, so `forge`/`cast` commands need no network access.
 - **`ui/Dockerfile`** — `npm ci`, `vite build`, then nginx. `docker/nginx.conf`
   adds SPA fallback, immutable asset caching, and no-store on `config.js`.
 - **`sdk/Dockerfile`** — `npm install` (the SDK has no lockfile), `npm test`,
@@ -217,52 +221,57 @@ inject code.
 | `address already in use` | Another process uses 3000/8545; set `UI_PORT` / `ANVIL_PORT` |
 | Deploy fails with `insufficient funds` | Non-local RPC used without a funded key; fund the deployer |
 | Contracts look stale after a restart | Chain state is in memory; `docker compose down` then `up -d` gives a fresh chain |
-| Slow first build | The Foundry image and solc download once, then stay in the Docker cache |
-| `pkg-containers.githubusercontent.com ... EOF` while pulling | Docker cannot download the Foundry image layers. Retry first — completed layers are kept. If it persists, put the network behind a proxy/VPN, or pull through a mirror (see below) |
+| Slow first build | The Foundry release (~77 MB) and solc download once, then stay in the Docker cache |
+| `TLS handshake timeout` / `EOF` while pulling a base image | The registry is unreachable from your network. Point `ALPINE_IMAGE` / `NODE_IMAGE` / `NGINX_IMAGE` at a mirror (see [Base images and mirrors](#base-images-and-mirrors)) |
+| `curl: (22) ... 404` downloading Foundry | `FOUNDRY_RELEASE` names a tag that has no Linux asset; use `stable`, `nightly`, or a real tag like `v1.5.1` |
 
-## Pulling the Foundry image through a mirror
+## Base images and mirrors
 
-`docker compose up --build` pulls `ghcr.io/foundry-rs/foundry`, whose layer
-downloads come from GitHub's `pkg-containers.githubusercontent.com` CDN. That
-host is unreliable on some networks (Iranian ISPs, restrictive corporate
-proxies, flaky VPNs): the pull runs for tens of minutes and then dies with
-`EOF` or `unexpected EOF`.
+Only three public base images are used, and each can be redirected:
 
-Point the image at a mirror instead of editing files:
+| Setting | Default | Used by |
+|---|---|---|
+| `ALPINE_IMAGE` | `alpine:3.20` | `anvil`, `deploy`, `contracts` |
+| `NODE_IMAGE` | `node:20-alpine` | `ui`, `sdk` |
+| `NGINX_IMAGE` | `nginx:1.27-alpine` | `ui` (prod target) |
 
-```bash
-cp .env.example .env          # then set FOUNDRY_IMAGE in .env
-```
+Foundry itself is **not** a container image: the build downloads
+`foundry_<release>_linux_<arch>.tar.gz` from GitHub releases and installs
+`forge`, `cast`, `anvil` and `chisel` into the Alpine image. Likewise
+`forge-std` is fetched from `codeload.github.com` at the revision pinned in
+`foundry.lock`. Both come from the same host `git` already uses, so if you can
+clone this repository you can build these images.
 
-Or for a single run:
-
-```bash
-FOUNDRY_IMAGE=docker.m.daocloud.io/ghcr.io/foundry-rs/foundry \
-  docker compose up -d --build
-```
-
-The DaoCloud mirror was verified to serve the manifest for this image
-(`GET /v2/ghcr.io/foundry-rs/foundry/manifests/stable` → `200`). Other known
-prefixes, in case that one is blocked or rate-limited:
-
-- `docker.m.daocloud.io/ghcr.io/foundry-rs/foundry`
-- `ghcr.nju.edu.cn/foundry-rs/foundry` (was returning 502 at the time of writing)
-
-Both the `anvil` service and the contracts build stages honour `FOUNDRY_IMAGE`.
-
-**A mirror is a third party.** It serves the bytes your build depends on, so
-prefer one you trust or a proxy you run yourself. To reduce that exposure, pin
-an exact release instead of a moving tag: `FOUNDRY_VERSION=v1.0.0`.
-
-Confirm the image pulls on its own before starting a long build — that
-separates a registry problem from a project problem:
+If `registry-1.docker.io` is unreachable, put a mirror you trust in `.env`:
 
 ```bash
-docker pull "${FOUNDRY_IMAGE:-ghcr.io/foundry-rs/foundry}:${FOUNDRY_VERSION:-stable}"
+ALPINE_IMAGE=docker.arvancloud.ir/library/alpine:3.20
+NODE_IMAGE=docker.arvancloud.ir/library/node:20-alpine
+NGINX_IMAGE=docker.arvancloud.ir/library/nginx:1.27-alpine
 ```
 
-If a mirror lags behind `stable`, pin a concrete release instead:
-`FOUNDRY_VERSION=v1.0.0`.
+`docker.arvancloud.ir` and `docker.iranserver.com` were both confirmed to serve
+`library/alpine:3.20`. **A mirror is a third party**: it serves the bytes your
+build depends on, so prefer one you trust or a proxy you run yourself.
+
+To pin the toolchain rather than track a moving tag:
+
+```bash
+FOUNDRY_RELEASE=v1.5.1
+```
+
+## Checking a source before a long build
+
+Each of these should answer with `200` (or `302` for the release redirect)
+within seconds. If one hangs, that source is the problem — not the project.
+
+```bash
+curl -sI -m 10 -o /dev/null -w '%{http_code}\n' \
+  https://github.com/foundry-rs/foundry/releases/download/stable/foundry_stable_linux_amd64.tar.gz
+curl -sI -m 10 -o /dev/null -w '%{http_code}\n' \
+  https://codeload.github.com/foundry-rs/forge-std/tar.gz/1801b0541f4fda118a10798fd3486bb7051c5dd6
+curl -s  -m 10 -o /dev/null -w '%{http_code}\n' https://registry-1.docker.io/v2/
+```
 
 ### Fallback: Foundry on the host, UI in Docker
 

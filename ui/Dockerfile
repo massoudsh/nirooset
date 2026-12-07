@@ -10,8 +10,16 @@
 # Contract addresses are injected at container start by docker/ui-entrypoint.sh,
 # so one image works for Anvil, Sepolia, or any other deployment without a
 # rebuild.
+#
+# Base images are overridable so a registry mirror can be used when
+# registry-1.docker.io is unreachable:
+#   NODE_IMAGE   (default node:20-alpine)
+#   NGINX_IMAGE  (default nginx:1.27-alpine)
 
-FROM node:20-alpine AS base
+ARG NODE_IMAGE=node:20-alpine
+ARG NGINX_IMAGE=nginx:1.27-alpine
+
+FROM ${NODE_IMAGE} AS base
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund --include=dev
@@ -39,7 +47,7 @@ RUN npm run build
 # ---------------------------------------------------------------------------
 # Production runtime (nginx)
 # ---------------------------------------------------------------------------
-FROM nginx:1.27-alpine AS prod
+FROM ${NGINX_IMAGE} AS prod
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html
 COPY docker/ui-entrypoint.sh /usr/local/bin/ui-entrypoint.sh

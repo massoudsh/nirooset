@@ -13,7 +13,15 @@ services:
   # Local EVM chain. The chain lives in memory: `docker compose down` resets it.
   # ---------------------------------------------------------------------------
   anvil:
-    image: ${FOUNDRY_IMAGE:-ghcr.io/foundry-rs/foundry}:${FOUNDRY_VERSION:-stable}
+    # Built from the same Dockerfile as the contracts: Foundry comes from the
+    # GitHub release tarball, so no ghcr.io image is needed.
+    build:
+      context: .
+      dockerfile: Dockerfile.contracts
+      target: foundry
+      args:
+        ALPINE_IMAGE: ${ALPINE_IMAGE:-alpine:3.20}
+        FOUNDRY_RELEASE: ${FOUNDRY_RELEASE:-stable}
     entrypoint: ["anvil"]
     command:
       - "--host"
@@ -43,8 +51,8 @@ services:
       dockerfile: Dockerfile.contracts
       target: runtime
       args:
-        FOUNDRY_IMAGE: ${FOUNDRY_IMAGE:-ghcr.io/foundry-rs/foundry}
-        FOUNDRY_VERSION: ${FOUNDRY_VERSION:-stable}
+        ALPINE_IMAGE: ${ALPINE_IMAGE:-alpine:3.20}
+        FOUNDRY_RELEASE: ${FOUNDRY_RELEASE:-stable}
     entrypoint: ["/usr/local/bin/deploy-local.sh"]
     environment:
       # Point RPC_URL at a public RPC to deploy to a testnet instead of Anvil.
@@ -71,6 +79,9 @@ services:
     build:
       context: ./ui
       target: ${UI_TARGET:-prod}
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:-node:20-alpine}
+        NGINX_IMAGE: ${NGINX_IMAGE:-nginx:1.27-alpine}
     ports:
       - "${UI_PORT:-3000}:80"
     environment:
@@ -102,6 +113,8 @@ services:
     profiles: ["tools"]
     build:
       context: ./sdk
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:-node:20-alpine}
     volumes:
       - ./sdk/dist:/app/dist
     command: ["sh", "-c", "npm test && npm run build"]
@@ -113,8 +126,8 @@ services:
       dockerfile: Dockerfile.contracts
       target: runtime
       args:
-        FOUNDRY_IMAGE: ${FOUNDRY_IMAGE:-ghcr.io/foundry-rs/foundry}
-        FOUNDRY_VERSION: ${FOUNDRY_VERSION:-stable}
+        ALPINE_IMAGE: ${ALPINE_IMAGE:-alpine:3.20}
+        FOUNDRY_RELEASE: ${FOUNDRY_RELEASE:-stable}
     entrypoint: ["forge"]
     command: ["test", "-vv"]
 

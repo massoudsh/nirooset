@@ -1,35 +1,71 @@
 # نیروست Protocol — Solidity contracts (Foundry)
 #
+# Foundry is installed from the official GitHub release tarball instead of
+# being pulled as a container image. The ghcr.io image streams its layers from
+# GitHub's container CDN (pkg-containers.githubusercontent.com), which stalls
+# and dies with "unexpected EOF" on some networks even when git.github.com is
+# perfectly reachable. The release tarball comes from the same host as `git`,
+# so anything that can clone this repo can also fetch it.
+#
+# Overridable:
+#   ALPINE_IMAGE      base image           (default alpine:3.20)
+#   FOUNDRY_RELEASE   "stable", "nightly"  or a pinned tag such as v1.5.1
+#
 # Stages:
-#   forge-std -> fetches the pinned forge-std revision (not committed: submodule)
-#   build     -> compiles the contracts and runs the full test suite
-#   runtime   -> forge/cast/anvil with compiled artifacts; runs the one-shot
-#                local deployment, or any forge/cast command
-#
-# Foundry images are published as ghcr.io/foundry-rs/foundry (tags: stable,
-# nightly, latest, vX.Y.Z).
-#
-# FOUNDRY_IMAGE lets you pull the same image through a registry mirror when
-# ghcr.io or its blob CDN is unreachable (e.g. docker.m.daocloud.io/ghcr.io/...).
+#   foundry   -> forge / cast / anvil installed from the release tarball
+#   forge-std -> pinned forge-std revision (submodule, not in the context)
+#   build     -> compiles and runs the full test suite
+#   runtime   -> the compiled project, used by the deploy job and forge/cast
 
-ARG FOUNDRY_IMAGE=ghcr.io/foundry-rs/foundry
-ARG FOUNDRY_VERSION=stable
+ARG ALPINE_IMAGE=alpine:3.20
+ARG FOUNDRY_RELEASE=stable
 
-# forge-std is a git submodule (lib/forge-std) and is not part of the build
-# context. Fetching it in a dedicated stage keeps the Foundry image free of
-# assumptions about git/curl being installed.
-FROM alpine:3.20 AS forge-std
+# ---------------------------------------------------------------------------
+# Foundry toolchain
+# ---------------------------------------------------------------------------
+FROM ${ALPINE_IMAGE} AS foundry
+
+ARG FOUNDRY_RELEASE
+ARG TARGETARCH
+
+RUN set -eux; \
+    apk add --no-cache curl git tar bash; \
+    case "${TARGETARCH:-amd64}" in \
+      amd64) arch=amd64 ;; \
+      arm64) arch=arm64 ;; \
+      *) echo "unsupported TARGETARCH: ${TARGETARCH}" >&2; exit 1 ;; \
+    esac; \
+    url="https://github.com/foundry-rs/foundry/releases/download/${FOUNDRY_RELEASE}/foundry_${FOUNDRY_RELEASE}_linux_${arch}.tar.gz"; \
+    mkdir -p /opt/foundry/bin; \
+    curl -fsSL --retry 3 --retry-delay 3 -o /tmp/foundry.tgz "${url}"; \
+    tar -xzf /tmp/foundry.tgz -C /opt/foundry/bin; \
+    rm /tmp/foundry.tgz; \
+    test -x /opt/foundry/bin/forge; \
+    /opt/foundry/bin/forge --version
+
+ENV PATH="/opt/foundry/bin:${PATH}"
+
+# ---------------------------------------------------------------------------
+# forge-std (git submodule, not committed)
+# ---------------------------------------------------------------------------
+FROM ${ALPINE_IMAGE} AS forge-std
 
 ARG FORGE_STD_REV=1801b0541f4fda118a10798fd3486bb7051c5dd6
 
-RUN apk add --no-cache git \
- && git clone --quiet https://github.com/foundry-rs/forge-std /forge-std \
- && git -C /forge-std checkout --quiet "${FORGE_STD_REV}" \
- && test -f /forge-std/src/Test.sol
+RUN set -eux; \
+    apk add --no-cache curl tar; \
+    mkdir -p /forge-std; \
+    curl -fsSL --retry 3 --retry-delay 3 -o /tmp/forge-std.tgz \
+      "https://codeload.github.com/foundry-rs/forge-std/tar.gz/${FORGE_STD_REV}"; \
+    tar -xzf /tmp/forge-std.tgz -C /forge-std --strip-components=1; \
+    rm /tmp/forge-std.tgz; \
+    test -f /forge-std/src/Test.sol
 
-FROM ${FOUNDRY_IMAGE}:${FOUNDRY_VERSION} AS build
+# ---------------------------------------------------------------------------
+# Build + test
+# ---------------------------------------------------------------------------
+FROM foundry AS build
 
-USER root
 ENV HOME=/root
 
 WORKDIR /app
@@ -47,15 +83,16 @@ RUN forge build && forge test -vv
 # runtime image does not have to fetch a compiler again.
 RUN mkdir -p /export-home && cp -a "${HOME}/." /export-home/
 
-FROM ${FOUNDRY_IMAGE}:${FOUNDRY_VERSION} AS runtime
+# ---------------------------------------------------------------------------
+# Runtime
+# ---------------------------------------------------------------------------
+FROM foundry AS runtime
 
-USER root
 ENV HOME=/root
 
 WORKDIR /app
 
 COPY --from=build /export-home /root
-
 COPY --from=build /app/foundry.toml ./
 COPY --from=build /app/src ./src
 COPY --from=build /app/test ./test
@@ -68,6 +105,7 @@ COPY docker/deploy-local.sh /usr/local/bin/deploy-local.sh
 RUN chmod +x /usr/local/bin/deploy-local.sh
 
 # Default: run the test suite. The compose "deploy" service overrides the
-# entrypoint with /usr/local/bin/deploy-local.sh.
+# entrypoint with /usr/local/bin/deploy-local.sh, and the "anvil" service
+# overrides it with anvil.
 ENTRYPOINT ["forge"]
 CMD ["test"]
